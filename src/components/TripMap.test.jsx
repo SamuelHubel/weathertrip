@@ -3,7 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import TripMap from './TripMap';
 
-const map = { flyTo: vi.fn(), fitBounds: vi.fn(), getZoom: () => 5 };
+const map = { flyTo: vi.fn(), fitBounds: vi.fn(), getZoom: () => 8 };
 
 // Mock react-leaflet — jsdom has no real map renderer
 vi.mock('react-leaflet', () => ({
@@ -14,6 +14,7 @@ vi.mock('react-leaflet', () => ({
   Marker: ({ children, eventHandlers, icon, title }) => <div data-testid="marker" title={title} data-icon={icon?.options?.html} onClick={eventHandlers?.click}>{children}</div>,
   Popup: ({ children }) => <div>{children}</div>,
   useMap: () => map,
+  useMapEvents: () => map,
 }));
 
 vi.mock('leaflet/dist/leaflet.css', () => ({}));
@@ -153,5 +154,26 @@ describe('TripMap — traffic incidents', () => {
     expect(screen.getByText('I-70')).toBeInTheDocument();
     expect(screen.getByText('Delay 10 min')).toBeInTheDocument();
     expect(screen.getByText('Accident')).toBeInTheDocument();
+  });
+});
+
+describe('TripMap — zoomed out', () => {
+  it('thins calm weather points and hides all but closures', () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    map.getZoom = () => 4; // step 6
+    const weather = Array.from({ length: 7 }, (_, i) => ({
+      location: { latitude: 41 + i / 100, longitude: -100 }, weathercode: i === 3 ? 95 : 0, temperature: 10, windspeed: 5,
+    }));
+    const incidents = [
+      { lat: 40, lon: -105, category: 8, description: 'Road closed', road: '', delay: 0 },
+      { lat: 40.5, lon: -108, category: 1, description: 'Accident', road: '', delay: 0 },
+    ];
+    render(<TripMap trip={{ ...mockTrip, weather, incidents }} />);
+    // origin + destination + closure + points 0, 3 (storm), 6
+    expect(screen.getAllByTestId('marker')).toHaveLength(6);
+    expect(screen.getByText('Road closed')).toBeInTheDocument();
+    expect(screen.queryByText('Accident')).not.toBeInTheDocument();
+    map.getZoom = () => 8;
+    vi.unstubAllGlobals();
   });
 });
