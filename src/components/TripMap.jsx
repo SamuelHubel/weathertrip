@@ -1,9 +1,9 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import './tripMap.css';
 import PointName from './PointName';
-import { MapContainer, TileLayer, Polyline, Marker, Popup, ZoomControl, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Polyline, Marker, Popup, ZoomControl, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
-import { weatherIcons, INCIDENTS } from '../sky';
+import { weatherIcons, INCIDENTS, readConditions, isHighSeverity } from '../sky';
 import { toF, toMph, mmToIn, cmToIn, compass } from '../units';
 // same breakpoint as the page layout, so the map's padding matches where the panels sit
 import { PHONE_QUERY as PHONE } from './DriveSheet';
@@ -35,9 +35,21 @@ function FlyTo({ lat, lon }) {
   return null;
 }
 
+function ZoomWatch({ onZoom }) {
+  const map = useMapEvents({ zoomend: () => onZoom(map.getZoom()) });
+  useEffect(() => onZoom(map.getZoom()), [map, onZoom]);
+  return null;
+}
+
 function TripMap({ trip, time, selected, onSelect }) {
   const tiles = time === 'night' ? 'alidade_smooth_dark' : 'alidade_smooth';
   const focus = selected != null ? trip?.weather?.[selected]?.location : null;
+  const [zoom, setZoom] = useState(4);
+  // weather points are 80 km apart; skip enough of them to keep icons ~60px apart when zoomed out
+  const step = Math.max(1, Math.ceil(90 / 2 ** zoom));
+  const showPoint = (point, idx) => idx % step === 0 || idx === selected || isHighSeverity(readConditions(point));
+  // zoomed out, only closures matter enough to show; everything else appears from zoom 8
+  const showIncident = (incident) => zoom >= 8 || incident.category === 8;
 
   return (
     <div className="map-wrapper">
@@ -51,6 +63,7 @@ function TripMap({ trip, time, selected, onSelect }) {
         <ZoomControl position="bottomleft" />
         <FitRoute geometry={trip?.route?.geometry} />
         <FlyTo lat={focus?.latitude} lon={focus?.longitude} />
+        <ZoomWatch onZoom={setZoom} />
 
         {trip?.route?.geometry && (
           <Polyline positions={trip.route.geometry} pathOptions={{ className: 'route-line', weight: 5 }} />
@@ -74,7 +87,7 @@ function TripMap({ trip, time, selected, onSelect }) {
           </Marker>
         )}
 
-        {trip?.incidents?.map((incident, idx) => (
+        {trip?.incidents?.map((incident, idx) => showIncident(incident) && (
           <Marker key={`incident-${idx}`} position={[incident.lat, incident.lon]} icon={incidentIcon(incident.category)}>
             <Popup>
               <div><strong>{incident.description || 'Traffic incident'}</strong></div>
@@ -84,7 +97,7 @@ function TripMap({ trip, time, selected, onSelect }) {
           </Marker>
         ))}
 
-        {trip?.weather?.map((point, idx) => point?.location && (
+        {trip?.weather?.map((point, idx) => point?.location && showPoint(point, idx) && (
           <Marker
             key={idx}
             position={[point.location.latitude, point.location.longitude]}

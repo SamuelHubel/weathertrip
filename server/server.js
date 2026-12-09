@@ -35,6 +35,15 @@ app.use(cors({
 
 app.use(express.json());
 
+// dev only (npm run dev): method, path, status, time; never bodies or query strings, they hold searched places
+if (process.argv.includes('--log')) {
+  app.use((req, res, next) => {
+    const start = Date.now();
+    res.on('finish', () => console.log(`${req.method} ${req.path} ${res.statusCode} ${Date.now() - start}ms`));
+    next();
+  });
+}
+
 // health check route
 app.get('/', (req, res) => {
   res.json({ status: 'ok', service: 'WeatherTrip API' });

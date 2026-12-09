@@ -15,8 +15,9 @@ const isPlace = (place) => typeof place === 'string'
         && Number.isFinite(place.lon) && Math.abs(place.lon) <= 180;
 
 // a saved place already has coordinates, so it skips the 1 req/s geocoding queue
+// blank text is an invalid place, not a geocoder error
 const locate = (place) => typeof place === 'string'
-    ? geocodingService.geocodeLocation(place)
+    ? (place.trim() ? geocodingService.geocodeLocation(place) : null)
     : { lat: place.lat, lon: place.lon, name: place.location };
 
 const getTrip = async (req, res) => {
