@@ -100,6 +100,15 @@ describe('getTrip', () => {
             expect(geocodingService.geocodeLocation).not.toHaveBeenCalled();
         });
 
+        it('returns 400 for a blank location without geocoding it', async () => {
+            const { req, res } = mockReqRes({ start: '   ', end: 'Los Angeles' });
+            await getTrip(req, res);
+
+            expect(res.status).toHaveBeenCalledWith(400);
+            expect(res.json).toHaveBeenCalledWith({ error: 'Invalid start or end location' });
+            expect(geocodingService.geocodeLocation).not.toHaveBeenCalledWith('   ');
+        });
+
         it('does not call geocoding when validation fails', async () => {
             const { req, res } = mockReqRes({ start: 'New York' });
             await getTrip(req, res);

@@ -18,7 +18,8 @@ const tripReadLimiter = rateLimit({
 // planning costs geocoder quota (up to 10 lookups a trip), so it gets a tighter limit than the log routes
 const tripPlanLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 20,
+  // 8, not 20: at 10 lookups a trip, one IP could otherwise keep the shared 20-slot geocoding queue full
+  max: 8,
   message: { error: 'Too many trips planned, try again later' },
   standardHeaders: true,
   legacyHeaders: false,
